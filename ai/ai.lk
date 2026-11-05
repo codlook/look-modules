@@ -94,7 +94,7 @@ function ai_stream($messages, $on_token, $opts) {
     $json_body = json::encode(_ai_body($messages, $opts, true));
 
     // SSE parse durumu: bir parca satirin ortasinda bitebilir; yarim kalan kisim bir sonraki
-    // cagriya DURUM olarak tasinir. LOOK 2'de closure yakaladigi degiskeni degistiremez, o yuzden
+    // cagriya DURUM olarak tasinir. LOOK'ta (v2) closure yakaladigi degiskeni degistiremez, o yuzden
     // durum http::stream'in kendisinden gecer: geri cagirma ($chunk, $rest) alir, dondurdugu
     // deger bir sonraki cagrinin $rest'idir (ilk deger $opts["state"]).
     $resp = http::stream("POST", _ai_endpoint($opts), $json_body,
