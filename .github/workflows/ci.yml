@@ -1,5 +1,5 @@
-# Runs this repository against the LOOK branch it targets: `main` here ↔ LOOK `main` (LOOK 1),
-# `v2` here ↔ LOOK `v2` (LOOK 2). Pushes and pull requests test their own branch; the daily run
+# Runs this repository against the LOOK branch it targets: `main` here ↔ LOOK `main` (the released 1.0.x),
+# `v2` here ↔ LOOK `v2` (the branch being developed). Pushes and pull requests test their own branch; the daily run
 # tests both branches against LOOK's latest commit, so a LOOK change that breaks this repository
 # shows up here within a day (LOOK's own CI does not depend on this repository).
 name: CI
