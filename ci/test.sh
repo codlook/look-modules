@@ -49,5 +49,38 @@ want='TOKEN[Hello]TOKEN[, ]TOKEN[split ]TOKEN[world]'
 [ "$got" = "$want" ] && ok "every token arrives once, in order, though lines were split across chunks" \
                      || { bad "tokens: got '$got', want '$want'"; tail -5 "$T/out" | sed 's/^/      /'; }
 
+echo "-- empty secret --"
+# An unset secret reads as "": every signing and verifying function must stop, not accept it.
+mkdir -p "$T/keys" && cp "$ROOT/jwt/jwt.lk" "$ROOT/webhook/webhook.lk" "$T/keys/"
+cat > "$T/keys/t.lk" <<'LK'
+use crypto
+use json
+use "jwt.lk"
+use "webhook.lk"
+function must_throw($name, $f) {
+    try { $f(); print("OPEN " . $name) } catch ($e) {
+        if (string::contains("" . $e, "secret is empty or not set")) { print("stop " . $name) } else { print("OTHER " . $name . " " . $e) }
+    }
+}
+use string
+$empty = env("LK_TEST_UNSET_SECRET")
+must_throw("jwt_sign", function() use ($empty) { jwt_sign(["id" => 1], $empty, null) })
+must_throw("jwt_verify", function() use ($empty) { jwt_verify("a.b.c", $empty) })
+must_throw("jwt_verify_null", function() { jwt_verify("a.b.c", null) })
+must_throw("webhook_sign", function() use ($empty) { webhook_sign("x", $empty) })
+must_throw("webhook_verify", function() use ($empty) { webhook_verify("x", crypto::hmac_sha256("x", ""), $empty) })
+must_throw("webhook_verify_github", function() use ($empty) { webhook_verify_github("x", "sha256=" . crypto::hmac_sha256("x", ""), $empty) })
+must_throw("webhook_verify_stripe", function() use ($empty) { webhook_verify_stripe("x", "t=1,v1=" . crypto::hmac_sha256("1.x", ""), $empty) })
+$t = jwt_sign(["id" => 7], "test-key", null)
+print("jwt " . (jwt_verify($t, "test-key")["id"]) . " " . (jwt_verify($t, "other") == null))
+print("webhook " . webhook_verify("x", webhook_sign("x", "test-key"), "test-key") . " " . webhook_verify("x", webhook_sign("x", "other"), "test-key"))
+LK
+(cd "$T/keys" && timeout 30 "$LK" t.lk) > "$T/out" 2>&1
+for n in jwt_sign jwt_verify jwt_verify_null webhook_sign webhook_verify webhook_verify_github webhook_verify_stripe; do
+    grep -qx "stop $n" "$T/out" && ok "$n refuses an empty secret" || { bad "$n with an empty secret"; grep -E " $n( |$)|rror" "$T/out" | head -3 | sed 's/^/      /'; }
+done
+grep -qxE 'jwt 7 (true|1)' "$T/out" && ok "jwt: a real secret still signs and verifies" || { bad "jwt with a real secret"; grep -E '^jwt|rror' "$T/out" | head -3; }
+grep -qxE 'webhook (true|1) (false|0)?' "$T/out" && ok "webhook: a real secret still verifies, a wrong one does not" || { bad "webhook with a real secret"; grep -E '^webhook|rror' "$T/out" | head -3; }
+
 [ $fail = 0 ] && echo "PASS" || echo "FAIL"
 exit $fail

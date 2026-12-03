@@ -20,7 +20,14 @@ function _parse_json($s) {
     return json::decode($s);
 }
 
+// An unset secret reads as "". HMAC accepts an empty key, so anyone could sign a token
+// that verifies: stop instead.
+function jwt__need_secret($secret) {
+    if ($secret == null || $secret == "") { throw "jwt: the secret is empty or not set"; }
+}
+
 function jwt_sign($payload, $secret, $opts) {
+    jwt__need_secret($secret);
     $alg = "HS256";
     if ($opts != null && $opts["alg"] != null) {
         $alg = $opts["alg"];
@@ -50,6 +57,7 @@ function jwt_sign($payload, $secret, $opts) {
 }
 
 function jwt_verify($token, $secret) {
+    jwt__need_secret($secret);
     $parts = string::split($token, ".");
     if (count($parts) != 3) {
         return null;

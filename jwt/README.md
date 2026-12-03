@@ -34,6 +34,10 @@ print("Kullanıcı: " . $payload["user_id"]);
 $raw = jwt_decode($token);
 ```
 
+## Secret
+
+`jwt_sign` and `jwt_verify` throw when the secret is empty or not set. Read it from the environment; do not write it into the source.
+
 ## Fonksiyonlar
 
 | Fonksiyon | Açıklama |

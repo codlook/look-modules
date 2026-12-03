@@ -14,15 +14,24 @@ use string;
 // $payload is the RAW request body (request::body()) — verify before parsing JSON,
 // and never re-serialize the body before checking (whitespace changes break it).
 
+// An unset secret reads as "". HMAC accepts an empty key, so anyone could produce a
+// signature that verifies: stop instead.
+function webhook__need_secret($secret) {
+    if ($secret == null || $secret == "") { throw "webhook: the secret is empty or not set"; }
+}
+
 function webhook_sign($payload, $secret) {
+    webhook__need_secret($secret);
     return crypto::hmac_sha256($payload, $secret);
 }
 
 function webhook_verify($payload, $signature, $secret) {
+    webhook__need_secret($secret);
     return crypto::constant_compare(crypto::hmac_sha256($payload, $secret), $signature);
 }
 
 function webhook_verify_github($payload, $header, $secret) {
+    webhook__need_secret($secret);
     $expected = "sha256=" . crypto::hmac_sha256($payload, $secret);
     return crypto::constant_compare($expected, $header);
 }
@@ -40,6 +49,7 @@ function webhook__field($header, $key) {
 }
 
 function webhook_verify_stripe($payload, $sig_header, $secret) {
+    webhook__need_secret($secret);
     $t = webhook__field($sig_header, "t");
     $v1 = webhook__field($sig_header, "v1");
     if (string::len($t) == 0 || string::len($v1) == 0) {

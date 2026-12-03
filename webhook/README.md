@@ -42,6 +42,7 @@ route("POST", "/webhooks/stripe", function() {
 
 ## Notes
 
+- Every function throws when the secret is empty or not set (an unset environment variable reads as `""`).
 - Verify the **raw** request body (`request::body()`) before parsing JSON. Re-serializing
   the body first (even a whitespace change) breaks the signature.
 - Stripe's scheme signs `"{t}.{payload}"`; this module reconstructs that and compares
