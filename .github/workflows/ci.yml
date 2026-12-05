@@ -1,7 +1,7 @@
-# Runs this repository against the LOOK branch it targets: `main` here ↔ LOOK `main` (the released 1.0.x),
-# `v2` here ↔ LOOK `v2` (the branch being developed). Pushes and pull requests test their own branch; the daily run
-# tests both branches against LOOK's latest commit, so a LOOK change that breaks this repository
-# shows up here within a day (LOOK's own CI does not depend on this repository).
+# Pushes and pull requests test their branch against the LOOK branch of the same name. The daily run tests
+# `main` of this repository against LOOK `main` (the released line) and LOOK `v2` (the branch being developed),
+# so a LOOK change that breaks a module shows up here within a day (LOOK's own CI does not depend on this
+# repository).
 name: CI
 on:
   push:
@@ -22,8 +22,6 @@ jobs:
     name: "LOOK ${{ matrix.line }}"
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && matrix.line || '' }}
       - name: Find the LOOK commit
         id: look
         run: |
