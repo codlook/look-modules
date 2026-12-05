@@ -93,16 +93,13 @@ function ai_stream($messages, $on_token, $opts) {
 
     $json_body = json::encode(_ai_body($messages, $opts, true));
 
-    // SSE parse durumu — callback tarafindan degistirilir (yakalanmis mutable state)
-    $state = ["buf" => ""];
-
+    // A chunk can end in the middle of an SSE line. The unfinished part is carried to the next
+    // call as the stream state: the callback takes ($chunk, $rest) and what it returns is the
+    // next call's $rest (the first one is $opts["state"]).
     $resp = http::stream("POST", _ai_endpoint($opts), $json_body,
-                         _ai_headers($key), function($chunk) use ($state, $on_token) {
-        $state["buf"] = $state["buf"] . $chunk;
-        $parts = string::split($state["buf"], "\n");
+                         _ai_headers($key), function($chunk, $rest) use ($on_token) {
+        $parts = string::split($rest . $chunk, "\n");
         $n = count($parts);
-        // son parca yarim kalmis olabilir → buffer'da tut
-        $state["buf"] = $parts[$n - 1];
         $i = 0;
         while ($i < $n - 1) {
             $line = $parts[$i];
@@ -119,10 +116,14 @@ function ai_stream($messages, $on_token, $opts) {
             }
             $i = $i + 1;
         }
-    }, ["timeout" => 60000]);
+        return $parts[$n - 1];
+    }, ["timeout" => 60000, "state" => ""]);
 
-    if ($resp["status"] != 200) {
-        return ["error" => "API " . $resp["status"]];
+    // "error" says why there is no status: the connection, TLS, or the callback itself.
+    $why = "";
+    if ($resp["error"] != null) { $why = ": " . $resp["error"]; }
+    if ($resp["status"] != 200 || $why != "") {
+        return ["error" => "API " . $resp["status"] . $why];
     }
     return ["ok" => true];
 }
