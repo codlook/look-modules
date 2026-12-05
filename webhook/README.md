@@ -37,6 +37,8 @@ route("POST", "/webhooks/stripe", function() {
 **If your application uses `session::` or `cookie::`**, add `csrf::exempt("/webhooks/stripe")`: the sender's
 POST carries no CSRF token and would get `403`. Add it only then, because any use of `csrf::` turns
 the protection on for the whole application. An exempted route cannot use the session or cookies.
+Exempt only a route that verifies the provider's signature before it does anything: on a route
+that does not, the exemption simply removes the protection.
 
 ## API
 
