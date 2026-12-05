@@ -82,5 +82,27 @@ done
 grep -qxE 'jwt 7 (true|1)' "$T/out" && ok "jwt: a real secret still signs and verifies" || { bad "jwt with a real secret"; grep -E '^jwt|rror' "$T/out" | head -3; }
 grep -qxE 'webhook (true|1) (false|0)?' "$T/out" && ok "webhook: a real secret still verifies, a wrong one does not" || { bad "webhook with a real secret"; grep -E '^webhook|rror' "$T/out" | head -3; }
 
+echo "-- stripe signature --"
+mkdir -p "$T/stripe" && cp "$ROOT/webhook/webhook.lk" "$T/stripe/"
+cat > "$T/stripe/t.lk" <<'LK'
+use crypto
+use date
+use "webhook.lk"
+function head($t, $key) { return "t=" . $t . ",v1=" . crypto::hmac_sha256($t . ".body", $key) }
+$now = date::timestamp()
+function say($n, $v) { if ($v) { print("yes " . $n) } else { print("no " . $n) } }
+say("fresh", webhook_verify_stripe("body", head($now, "k"), "k"))
+say("age240", webhook_verify_stripe("body", head($now - 240, "k"), "k"))
+say("age400", webhook_verify_stripe("body", head($now - 400, "k"), "k"))
+say("second_v1", webhook_verify_stripe("body", head($now, "old") . ",v1=" . crypto::hmac_sha256($now . ".body", "k"), "k"))
+say("wrong_key", webhook_verify_stripe("body", head($now, "other"), "k"))
+say("bad_time", webhook_verify_stripe("body", head("12abc", "k"), "k"))
+say("no_header", webhook_verify_stripe("body", null, "k"))
+LK
+(cd "$T/stripe" && timeout 30 "$LK" t.lk) > "$T/out" 2>&1
+for want in "yes fresh" "yes age240" "no age400" "yes second_v1" "no wrong_key" "no bad_time" "no no_header"; do
+    grep -qx "$want" "$T/out" && ok "stripe signature: $want" || { bad "stripe signature: wanted '$want'"; grep -E "${want#* }|rror" "$T/out" | head -3 | sed 's/^/      /'; }
+done
+
 [ $fail = 0 ] && echo "PASS" || echo "FAIL"
 exit $fail

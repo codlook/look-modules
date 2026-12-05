@@ -1,5 +1,7 @@
 use crypto;
 use string;
+use date;
+use type;
 
 // webhook — verify inbound webhook signatures with HMAC-SHA256, in constant time.
 // Pure LOOK on crypto::. A generic verify plus the GitHub and Stripe header
@@ -9,7 +11,7 @@ use string;
 // webhook_sign($payload, $secret)                    -> string  hex HMAC-SHA256
 // webhook_verify($payload, $signature_hex, $secret)  -> bool    constant-time compare
 // webhook_verify_github($payload, $header, $secret)  -> bool    header "sha256=<hex>"
-// webhook_verify_stripe($payload, $sig_header, $secret) -> bool header "t=..,v1=.."
+// webhook_verify_stripe($payload, $sig_header, $secret) -> bool header "t=..,v1=..", at most 5 min old
 //
 // $payload is the RAW request body (request::body()) — verify before parsing JSON,
 // and never re-serialize the body before checking (whitespace changes break it).
@@ -48,14 +50,37 @@ function webhook__field($header, $key) {
     return "";
 }
 
+// true when $s is a plain Unix time: digits only.
+function webhook__is_time($s) {
+    $n = string::len($s);
+    if ($n == 0 || $n > 12) { return false; }
+    $i = 0;
+    while ($i < $n) {
+        if (!string::contains("0123456789", string::substr($s, $i, 1))) { return false; }
+        $i = $i + 1;
+    }
+    return true;
+}
+
+// An event signed more than 5 minutes ago is refused (Stripe's own default), so a captured request
+// cannot be replayed later. The header carries several v1 values while a secret is being rotated:
+// any of them may match.
 function webhook_verify_stripe($payload, $sig_header, $secret) {
     webhook__need_secret($secret);
     $t = webhook__field($sig_header, "t");
-    $v1 = webhook__field($sig_header, "v1");
-    if (string::len($t) == 0 || string::len($v1) == 0) {
+    if (!webhook__is_time($t)) {
         return false;
     }
-    $signed = $t . "." . $payload;
-    $expected = crypto::hmac_sha256($signed, $secret);
-    return crypto::constant_compare($expected, $v1);
+    if (date::timestamp() - type::to_int($t) > 300) {
+        return false;
+    }
+    $expected = crypto::hmac_sha256($t . "." . $payload, $secret);
+    $found = false;
+    foreach (string::split($sig_header, ",") as $p) {
+        $kv = string::split(string::trim($p), "=");
+        if (count($kv) == 2 && string::trim($kv[0]) == "v1") {
+            if (crypto::constant_compare($expected, string::trim($kv[1]))) { $found = true; }
+        }
+    }
+    return $found;
 }

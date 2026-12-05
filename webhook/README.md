@@ -49,5 +49,7 @@ route("POST", "/webhooks/stripe", function() {
 - Verify the **raw** request body (`request::body()`) before parsing JSON. Re-serializing
   the body first (even a whitespace change) breaks the signature.
 - Stripe's scheme signs `"{t}.{payload}"`; this module reconstructs that and compares
-  against `v1`. Timestamp-tolerance (replay window) enforcement, if you want it, is a
-  simple check on `t` you can add at the call site.
+  against every `v1` value (there are two while a secret is being rotated).
+- `webhook_verify_stripe` refuses an event signed more than **5 minutes** ago, so a captured
+  request cannot be replayed later. The server clock has to be right. Within those 5 minutes
+  the same event can still arrive twice: record `$event["id"]` and act on it once.
