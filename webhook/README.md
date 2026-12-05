@@ -5,6 +5,9 @@ core `crypto::` builtins. A generic verify plus the GitHub and Stripe header for
 Comparison always uses `crypto::constant_compare`, so an attacker can't discover a valid
 signature byte-by-byte via timing.
 
+> **Security:** earlier copies of this module accepted an empty or unset secret, so a request signed with the empty key passed verification.
+> It is now an error. If you installed it before, update: `lk module install github.com/codlook/look-modules/webhook`
+
 ## Install
 
 ```bash

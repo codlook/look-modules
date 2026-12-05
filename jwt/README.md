@@ -2,6 +2,9 @@
 
 HS256 (HMAC-SHA256) ile JWT üretme ve doğrulama.
 
+> **Security:** earlier copies of this module accepted an empty or unset secret, so a token signed with the empty key passed verification.
+> It is now an error. If you installed it before, update: `lk module install github.com/codlook/look-modules/jwt`
+
 ## Kurulum
 
 ```bash
